@@ -352,8 +352,11 @@ impl<E> Builder<E> {
             return Err(Error::new_h3("invalid HTTP/3 request capacity"));
         }
 
+        // A datagram handshake reads HTTP Datagrams; an advertising one only says it could.
+        let advertise_datagram = opts.advertise_datagram;
         #[cfg(feature = "http3-datagram")]
-        if datagrams.is_some()
+        let advertise_datagram = advertise_datagram || datagrams.is_some();
+        if advertise_datagram
             && opts.settings_order.as_ref().is_some_and(|order| {
                 !order
                     .into_iter()
@@ -388,8 +391,7 @@ impl<E> Builder<E> {
         if let Some(order) = opts.headers_pseudo_order {
             builder.pseudo_order(order);
         }
-        #[cfg(feature = "http3-datagram")]
-        builder.enable_datagram(datagrams.is_some());
+        builder.enable_datagram(advertise_datagram);
         let (driver, sender) = builder
             .build(Transport(quic))
             .await

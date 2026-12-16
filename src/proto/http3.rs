@@ -80,6 +80,17 @@ pub struct Http3Options {
     /// Sending Extended CONNECT requests still requires the peer to enable the protocol.
     pub enable_extended_connect: bool,
 
+    /// Whether [`Builder::handshake`](crate::conn::http3::Builder::handshake) advertises
+    /// `SETTINGS_H3_DATAGRAM` with the value 1, as browsers do on every connection, without
+    /// reading HTTP Datagrams. Defaults to `false`, which advertises 0.
+    /// Datagram handshakes advertise 1 regardless.
+    ///
+    /// The QUIC connection must then advertise a non-zero `max_datagram_frame_size` transport
+    /// parameter, or the peer closes it
+    /// ([RFC 9297 Section 2.1.1](https://www.rfc-editor.org/rfc/rfc9297.html#section-2.1.1)).
+    /// An explicit [`Self::settings_order`] must list `H3_DATAGRAM`.
+    pub advertise_datagram: bool,
+
     /// Pseudo-header order for every request on the connection.
     /// Defaults to `None`, using the HTTP/3 library's order.
     /// Request extensions do not override this setting.
@@ -87,7 +98,8 @@ pub struct Http3Options {
 
     /// Exact order of settings in the initial SETTINGS frame; defaults to the library order.
     /// `Some` omits unlisted or unconfigured entries; GREASE, if enabled, is appended.
-    /// Datagram handshakes require `H3_DATAGRAM` in an explicit order.
+    /// Datagram handshakes, and [`Self::advertise_datagram`], require `H3_DATAGRAM` in an
+    /// explicit order.
     pub settings_order: Option<SettingsOrder>,
 }
 
@@ -106,6 +118,7 @@ impl Default for Http3Options {
             send_grease: true,
             send_priority_update: false,
             enable_extended_connect: false,
+            advertise_datagram: false,
             headers_pseudo_order: None,
             settings_order: None,
         }
@@ -193,6 +206,14 @@ impl Http3OptionsBuilder {
         self
     }
 
+    /// Advertises `SETTINGS_H3_DATAGRAM = 1` without reading HTTP Datagrams; see
+    /// [`Http3Options::advertise_datagram`].
+    #[inline]
+    pub fn advertise_datagram(mut self, value: bool) -> Self {
+        self.opts.advertise_datagram = value;
+        self
+    }
+
     /// Sets the pseudo-header order for requests on the connection.
     /// `None` uses the HTTP/3 library's default order.
     #[inline]
@@ -206,7 +227,8 @@ impl Http3OptionsBuilder {
 
     /// Selects settings in exact wire order; unlisted settings are omitted and `None` uses the
     /// HTTP/3 library's default order. Unconfigured entries are skipped and GREASE, if enabled,
-    /// is appended. Datagram handshakes require `H3_DATAGRAM` in an explicit order.
+    /// is appended. Datagram handshakes, and [`Self::advertise_datagram`], require `H3_DATAGRAM`
+    /// in an explicit order.
     #[inline]
     pub fn settings_order<T>(mut self, settings_order: T) -> Self
     where
